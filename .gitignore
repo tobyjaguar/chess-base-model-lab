@@ -1,0 +1,18 @@
+# Data and checkpoints
+/data/
+/checkpoints/
+*.zst
+*.pgn
+*.pt
+*.safetensors
+wandb/
+
+# Secrets
+.env*
+.modal.toml
+
+# Python and macOS
+.venv/
+__pycache__/
+*.pyc
+.DS_Store

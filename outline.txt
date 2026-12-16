@@ -1,0 +1,136 @@
+Small model training lab plan
+Dec 16, 2026 · @Toby Jaguar
+Goal and hypothesis
+The lab rebuilds Netflix GenRec’s two phases at toy scale: take a ~0.5B open model, continue pre-training it on movie data written as text, then post-train it to rank the next movie a user will watch. The whole run fits on one rented GPU for under about $100.
+Hypothesis to test: a small model specialized on domain data beats (a) the same model without Phase 1 and (b) a much larger general model prompted zero-shot, at a fraction of the serving cost.
+What you learn by doing it: tokenization and data formatting, the training loop (loss, learning rate, checkpoints), catastrophic forgetting, LoRA versus full fine-tuning, and honest evaluation with time-based splits.
+Hardware and budget
+One 24 to 80 GB GPU is enough; your actual hardware and budget are open questions, so these tiers are assumptions. Rental prices are approximate on-demand rates.
+Tier
+Hardware
+Model size it handles
+Approx. cost for the full lab
+Laptop / free
+Apple Silicon Mac (MLX) or free Colab T4
+135M to 500M, LoRA only
+$0
+Hobby
+Own RTX 3090/4090 (24 GB) or rented equivalent (~$0.40–0.80/hr)
+0.5B full fine-tune, 1.5B with LoRA
+$10–40
+Lab
+Rented 1x A100 or H100 80 GB (~$1.50–3/hr)
+0.5B to 3B full fine-tune
+$50–150
+Recommended start: the Hobby or Lab tier, rented by the hour (RunPod, Lambda, Vast.ai or similar), so nothing is bought until the lab proves useful.
+Open question: what GPU, if any, do you have locally, and what monthly spend is comfortable?
+Base model
+Use Qwen3.5-0.8B-Base as the main model: it is Apache-2.0, small enough to fully fine-tune on one GPU, and matches the Qwen example from the GenRec walkthrough. Start from the Base checkpoint, not the chat one, because Phase 1 is continued pre-training.
+Role
+Model
+Why
+Smoke test
+SmolLM2-135M
+Runs the whole pipeline in minutes on a laptop, to catch bugs cheaply
+Main subject
+Qwen3.5-0.8B-Base
+Full fine-tune fits in 24 GB; 24 layers, 262k native context, Apache-2.0
+Scaling point
+Qwen3.5-2B-Base
+Second size, to see whether bigger helps enough to pay for itself
+Big generalist baseline
+Any 7B to 30B instruct model, prompted only
+Tests the thesis: does small + specialized beat big + general?
+Note: Qwen3.5 uses a hybrid layer design (Gated DeltaNet plus periodic attention) rather than a plain transformer. The training code is the same; if any library hiccups on it, a plain-transformer model of similar size (for example Llama 3.2 1B) is the fallback.
+Dataset
+Use MovieLens 32M as the stand-in for Netflix data: 32.0M ratings and 2.0M tags from 200,948 users on 87,585 movies, January 1995 to October 2023. It is free for research use (cite Harper and Konstan, 2015) and already clean, so the lab can focus on training rather than data wrangling.
+Turn it into text, the same way GenRec does:
+• Movie cards (from movies.csv + tags.csv): Title: Heat (1995). Genres: Action, Crime, Thriller. Tags: heist, Al Pacino, Los Angeles.
+• User histories (from ratings.csv, in time order): User 4821. 2019-03-02 Heat (1995) 5.0; 2019-03-04 Ronin (1998) 4.0; 2019-03-09 Cats (2019) 1.5; ...
+• Phase 2 examples: a prompt with a user’s last 20 movies, and the next movie they rated 4 or higher as the answer.
+Splits (by time, to avoid leakage):
+Split
+Ratings dated
+Used for
+Train
+Before 2022-01-01
+Phase 1 corpus and Phase 2 training examples
+Validation
+2022
+Picking learning rate, epochs, checkpoint
+Test
+2023-01-01 to 2023-10-12
+Final numbers only, touched once
+Also hold out 5% of users entirely, to check the model generalizes to people it never saw. To keep runs cheap, subsample to roughly 50–100M tokens for Phase 1; the full set is about 300M+ tokens written as text.
+Software stack
+Everything is standard open-source Python on the Hugging Face stack; no custom training framework is needed.
+Job
+Tool
+Load models, tokenize, train loop
+PyTorch + transformers
+Phase 1 (plain next-token training) and Phase 2 (SFT)
+TRL v1.x SFTTrainer
+LoRA adapters
+peft (or Unsloth for 2x speed and lower memory)
+Data prep
+pandas + datasets
+Experiment tracking
+Weights & Biases or TensorBoard (loss curves, learning rate, eval scores)
+General-ability check
+lm-evaluation-harness (HellaSwag, ARC-Easy)
+Serving and batch scoring
+vLLM, the same engine GenRec uses
+Keep it in one Git repo with a folder per stage (data/, phase1/, phase2/, eval/) and a config file per run, so every result can be reproduced.
+Phase 1: continued pre-training
+Phase 1 runs about 100M tokens of next-token training on all weights and takes roughly 1 hour on an H100 or 3 to 5 hours on a 4090. The result is “Qwen that speaks MovieLens”.
+1.  Build the corpus. Movie cards plus user histories from the train split, mixed about 80% MovieLens text and 20% general text (a sample of FineWeb-Edu) so the model does not forget language.
+2.  Tokenize and pack. Use Qwen’s own tokenizer; pack documents into 2,048-token sequences so no compute is wasted on padding.
+3.  Train. Full fine-tune in bf16 with gradient checkpointing (about 13 GB for weights, gradients and AdamW state, so it fits in 24 GB).
+    ◦ Learning rate 2e-5 to 5e-5, about 10x lower than original pre-training, with 3% warmup and cosine decay
+    ◦ Batch of about 128k tokens (64 sequences x 2,048), 1 epoch, so roughly 750 steps
+    ◦ Save a checkpoint and run validation every 100 steps
+4.  Watch three numbers during training. Training loss falling; validation perplexity on held-out 2022 histories falling; general benchmark scores (HellaSwag, ARC-Easy) staying flat.
+First ablations (one variable at a time): learning rate 1e-5 vs 3e-5 vs 1e-4, and general-text replay 0% vs 20%. The 0% run should show catastrophic forgetting on the general benchmarks, which is worth seeing once with your own eyes.
+Phase 2: post-training into a recommender
+Phase 2 teaches the Phase 1 model one job, predicting a user’s next liked movie, in two steps: a simple generative version first, then a GenRec-style ranking head.
+Step A: generative SFT (easy, all off-the-shelf). Each example is a chat: the user turn holds the last 20 movies and “Recommend the next movie”; the assistant turn is the true next title. Train with TRL’s SFTTrainer on about 100k to 200k examples, loss only on the answer tokens.
+• Run it twice: LoRA (rank 16 to 64 on all linear layers, learning rate about 2e-4) and full fine-tune (learning rate about 1e-5). Comparing the two answers the earlier LoRA-vs-post-training question with real numbers.
+Step B: catalog scoring head (GenRec-style, about 100 lines of custom PyTorch).
+• Limit the catalog to the 10,000 most-rated movies and give each one a learned embedding vector.
+• Run the prompt through the model once, take the final hidden state, and score every movie with a dot product, then a softmax over all 10,000. This is the “whole catalog in one forward pass” idea, with no text generation.
+• Loss = ranking cross-entropy on the true next movie + a small weight (about 0.1) of normal language-model loss, as GenRec does to keep prompting working.
+• Optional reward weighting: scale each example’s loss by its rating (5.0 counts more than 4.0), a toy version of GenRec’s reward-weighted training.
+Evaluation and baselines
+The thesis holds if the specialized 0.8B model ranks at least as well as the big generalist and a classic recommender, at a far lower cost per user scored.
+Metrics, on the 2023 test split only: Hit rate at 10 (is the true next movie in the top 10?), NDCG at 10 (how high it ranks), and MRR, the metric GenRec reports. Rank against all 10,000 movies, not a handful of sampled negatives, which inflates scores. Report cost as users scored per second in vLLM and dollars per million users.
+Run
+What it tests
+Most-popular movies
+Floor: any model must beat this
+SASRec (small classic sequential recommender, no language)
+The strong non-LLM baseline; it may well win on accuracy
+Qwen 0.8B, Phase 2 only (skip Phase 1)
+Does domain pre-training earn its cost?
+Qwen 0.8B, Phase 1 + Phase 2 (LoRA, then full)
+The main result
+Qwen 2B, Phase 1 + Phase 2
+Does doubling size help enough to pay for itself?
+7B to 30B instruct model, zero-shot, re-ranking a 100-movie shortlist
+Big general model without specialization
+Also keep the general-benchmark check from Phase 1 on every final model, to report what specialization cost in general ability.
+Schedule and cost
+The full lab is about 4 to 6 sessions of hands-on work and roughly 20 to 40 GPU-hours, so about $40 to $120 on a rented A100 or H100. Estimates assume the Lab tier and are approximate.
+1.  Setup and smoke test (laptop, about 2 hours): data to text, run every stage end to end with SmolLM2-135M on a tiny slice.
+2.  Baselines (about 2 GPU-hours): popularity, SASRec, and the zero-shot big model.
+3.  Phase 1 (about 5 GPU-hours): main run plus the learning-rate and replay ablations.
+4.  Phase 2, Step A (about 5 GPU-hours): LoRA and full fine-tune, with and without Phase 1.
+5.  Phase 2, Step B (about 5 GPU-hours): scoring head, with and without reward weighting.
+6.  Scale and serve (about 10 GPU-hours): repeat the best recipe on the 2B model, then batch-score all test users in vLLM to measure cost.
+Decisions needed to start: your hardware and budget (see Hardware and budget), and whether you want me to write the code as a GitHub repo you can run, or as notebooks.
+Sources
+• Qwen3.5-0.8B model card
+• MovieLens 32M README
+• TRL v1.0 announcement
+• TRL Unsloth integration
+• Best small language models in 2026
+• Netflix GenRec paper
