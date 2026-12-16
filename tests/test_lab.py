@@ -90,7 +90,7 @@ def test_resuming_matches_an_uninterrupted_run(month, tmp_path):
     parts = train(TINY, month, str(tmp_path / 'parts'))
     assert whole['loss'] == parts['loss'] and whole['val_loss'] == parts['val_loss']
     steps = [json.loads(l)['step'] for l in open(tmp_path / 'parts' / 'metrics.jsonl')]
-    assert steps == [0, 10, 20]
+    assert steps == [0, 1, 2, 4, 8, 10, 16, 20]
 
 
 def test_resuming_with_another_config_is_refused(month, tmp_path):

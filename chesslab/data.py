@@ -11,8 +11,11 @@ import io
 import json
 import os
 import re
+import shutil
+import tempfile
 import time
 import urllib.request
+from itertools import islice
 from multiprocessing import Pool
 
 import chess
@@ -79,18 +82,29 @@ def _chunks(items, n):
         yield chunk
 
 
-def prepare(month, out, workers=8):
-    """Download one month, stream-decompress it, and write the token arrays."""
+def download(url, f):
+    """Fetch to disk first: reading at parsing speed would hold the connection open for half an hour."""
+    request = urllib.request.Request(url, headers={'User-Agent': 'python'})
+    with urllib.request.urlopen(request, timeout=60) as r:
+        shutil.copyfileobj(r, f, 1 << 20)
+        expected = int(r.headers['Content-Length'])
+    if f.tell() != expected:
+        raise IOError(f'{url}: got {f.tell()} of {expected} bytes')
+    f.seek(0)
+
+
+def prepare(month, out, workers=8, limit=None):
+    """Download one month and write the token arrays (of its first `limit` games, if given)."""
     import zstandard
     t0 = time.time()
     os.makedirs(out, exist_ok=True)
     starts, elos, ids = [], [], []
     position = seen = skipped = bad = 0
-    request = urllib.request.Request(URL.format(month), headers={'User-Agent': 'python'})
-    with urllib.request.urlopen(request) as raw, open(f'{out}/tokens.bin', 'wb') as f, Pool(workers) as pool:
+    with tempfile.TemporaryFile() as raw, open(f'{out}/tokens.bin', 'wb') as f, Pool(workers) as pool:
+        download(URL.format(month), raw)
         text = io.TextIOWrapper(zstandard.ZstdDecompressor().stream_reader(raw, read_across_frames=True),
                                 encoding='utf-8')
-        for games, n_bad in pool.imap(_parse_chunk, _chunks(read_pgn(text), 500)):
+        for games, n_bad in pool.imap(_parse_chunk, _chunks(islice(read_pgn(text), limit), 500)):
             bad += n_bad
             seen += len(games) + n_bad
             for game in games:
@@ -113,13 +127,15 @@ def prepare(month, out, workers=8):
 
 
 class Games:
-    """A prepared month split by time: the last `val_fraction` of games is the validation set."""
+    """A prepared month: all of it, or split by time with the last `val_fraction` of games for validation."""
 
     def __init__(self, path, split, val_fraction=0.02):
         tokens = np.fromfile(f'{path}/tokens.bin', dtype=np.uint16)
         starts = np.load(f'{path}/starts.npy')
         cut = int(len(starts) * (1 - val_fraction))
-        if split == 'train':
+        if split == 'all':
+            self.tokens, self.starts = tokens, starts
+        elif split == 'train':
             self.tokens, self.starts = tokens[:starts[cut]], starts[:cut]
         else:
             self.tokens, self.starts = tokens[starts[cut]:], starts[cut:] - starts[cut]

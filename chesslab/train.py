@@ -34,15 +34,23 @@ def autocast(device):
     return torch.autocast('cuda', dtype=torch.bfloat16) if device == 'cuda' else nullcontext()
 
 
-def train(config, data_dir, run_dir, stop_at=None, on_save=lambda: None):
-    """Train to config['steps'], or pause at `stop_at`. Picks up from run_dir/last.pt if there is one."""
+def train(config, data_dir, run_dir, stop_at=None, on_save=lambda: None, val_dir=None):
+    """Train to config['steps'], or pause at `stop_at`. Picks up from run_dir/last.pt if there is one.
+
+    Validation games come from `val_dir`, or from the end of `data_dir` if that is not given.
+    Besides every `eval_every` steps, it evaluates and keeps a snapshot at steps 1, 2, 4, 8, ...: most of the
+    learning happens early.
+    """
     c = DEFAULTS | config
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
     torch.manual_seed(c['seed'])
     torch.set_float32_matmul_precision('high')
     os.makedirs(run_dir, exist_ok=True)
 
-    train_set, val_set = Games(data_dir, 'train'), Games(data_dir, 'val')
+    if val_dir:
+        train_set, val_set = Games(data_dir, 'all'), Games(val_dir, 'all')
+    else:
+        train_set, val_set = Games(data_dir, 'train'), Games(data_dir, 'val')
     val_batches = [val_set.batch(c['batch'], c['length'], 10 ** 6, i) for i in range(c['eval_batches'])]
     legality = LegalityTest(val_set, c['legal_games'], c['length'])
 
@@ -89,7 +97,8 @@ def train(config, data_dir, run_dir, stop_at=None, on_save=lambda: None):
         optimizer.zero_grad(set_to_none=True)
 
         done = step + 1
-        if done % c['eval_every'] == 0 or done == end:
+        doubling = done & (done - 1) == 0
+        if done % c['eval_every'] == 0 or done == end or doubling:
             entry = {'step': done, 'loss': round(loss.item(), 4)}      # .item() waits for the GPU to finish
             speed = (done - since) * c['batch'] * c['length'] / (time.time() - t0)
             entry |= {'lr': round(learning_rate(step, c), 6), 'tokens_per_s': round(speed)} | evaluate()
@@ -97,6 +106,8 @@ def train(config, data_dir, run_dir, stop_at=None, on_save=lambda: None):
             torch.save({'config': c, 'step': done, 'model': model.state_dict(),
                         'optimizer': optimizer.state_dict()}, checkpoint + '.tmp')
             os.replace(checkpoint + '.tmp', checkpoint)                # never leaves a half-written checkpoint
+            if doubling:
+                torch.save({'config': c, 'step': done, 'model': model.state_dict()}, f'{run_dir}/step_{done:06d}.pt')
             on_save()
             t0, since = time.time(), done
     return entry

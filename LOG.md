@@ -2,6 +2,19 @@
 
 Newest first. For each run: config, GPU, time, cost, result, and what we learned.
 
+## 2026-12-16: Stage 1, pre-training: started 23:44 UTC
+
+`configs/base_10m.json`: 11.4M parameters, trained on all of 2016-01 and validated on the first 100,000 games of 2016-02.
+23,000 steps of 65,536 tokens (1.5B tokens), on an A100 40 GB with a 75-minute limit. Runs detached on Modal.
+Snapshots are kept at steps 1, 2, 4, 8, ... to study what is learned when. Results to follow.
+
+The detached path was checked first with `configs/pipeline_check.json` (same model and GPU, 300 steps): 1.05M tokens/s,
+validation loss 3.56, top move legal 77.6%.
+
+Problem: downloads from the Modal volume to the laptop hung, with Modal's own command too, while Modal's status page
+showed degraded service. Training reads and writes the volume inside Modal and is not affected. `status` now reads
+metrics inside Modal, and `download` gives up with a message instead of hanging.
+
 ## 2026-12-16: Stage 0, smoke test: passed
 
 Data: 2013-01. 121,332 games read (matches Lichess's count), none unparseable, 2,080 dropped as too short,

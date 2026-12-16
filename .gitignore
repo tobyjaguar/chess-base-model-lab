@@ -16,3 +16,6 @@ wandb/
 __pycache__/
 *.pyc
 .DS_Store
+
+# Downloads in progress
+*.part
