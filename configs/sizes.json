@@ -1,0 +1,6 @@
+{
+ "1M": {"layers": 4, "heads": 4, "width": 128},
+ "3M": {"layers": 5, "heads": 7, "width": 224},
+ "10M": {"layers": 6, "heads": 6, "width": 384},
+ "25M": {"layers": 8, "heads": 8, "width": 512}
+}

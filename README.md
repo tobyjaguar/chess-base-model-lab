@@ -11,7 +11,20 @@ the game it has picked up.
 - [LOG.md](LOG.md): what was run, what happened, what it cost
 - [outline.txt](outline.txt): the original outline, based on Netflix GenRec, that this plan adapts
 
-**Status:** planning complete, no training code yet.
+**Status:** Stage 0 (smoke test) passed. Next is Stage 1, pre-training the ~10M-parameter model.
+
+## Running it
+
+Put `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET` in `.env` (gitignored), then:
+
+```
+uv venv --python 3.12 .venv && uv pip install -r requirements.txt
+.venv/bin/python -m pytest
+scripts/modal.sh run modal_app.py::prepare --month 2013-01
+scripts/modal.sh run --detach modal_app.py::train --config configs/smoke.json
+```
+
+Code: `chesslab/` (tokenizer, data, model, training, evaluation), `modal_app.py` (the Modal jobs), `configs/` (one per run).
 
 ## Data
 

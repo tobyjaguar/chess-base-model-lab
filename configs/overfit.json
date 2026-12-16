@@ -1,0 +1,6 @@
+{
+ "month": "2013-01",
+ "model": {"layers": 4, "heads": 4, "width": 128},
+ "overfit": true, "batch": 8, "length": 256, "steps": 600, "warmup": 50, "lr": 0.002, "weight_decay": 0.0,
+ "eval_every": 100, "eval_batches": 2, "legal_games": 50
+}

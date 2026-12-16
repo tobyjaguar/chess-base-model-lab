@@ -1,0 +1,6 @@
+modal==1.5.5
+torch==2.14.1
+numpy==2.5.3
+chess==2.0.0
+zstandard==0.26.0
+pytest==9.2.0
