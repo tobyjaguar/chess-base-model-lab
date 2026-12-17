@@ -2,11 +2,31 @@
 
 Newest first. For each run: config, GPU, time, cost, result, and what we learned.
 
-## 2026-12-16: Stage 1, pre-training: started 23:44 UTC
+## 2026-12-16: Stage 1, pre-training: done
 
 `configs/base_10m.json`: 11.4M parameters, trained on all of 2016-01 and validated on the first 100,000 games of 2016-02.
 23,000 steps of 65,536 tokens (1.5B tokens), on an A100 40 GB with a 75-minute limit. Runs detached on Modal.
-Snapshots are kept at steps 1, 2, 4, 8, ... to study what is learned when. Results to follow.
+Snapshots are kept at steps 1, 2, 4, 8, ... to study what is learned when.
+
+Data: 4,770,357 games read (matches Lichess's count), none unparseable, 4,690,172 kept, 327.5M tokens, so about 4.6 passes.
+Cost: $1.59 in all. Data preparation took about 25 minutes, mostly a slow download; it is saved on the volume.
+
+| Step | Validation loss | Top move legal | Legal, plies 40-79 | Legal, plies 80+ | Matches human move |
+|---|---|---|---|---|---|
+| 0 | 7.66 | 1.2% | 0.9% | 0.6% | 0.1% |
+| 64 | 6.09 | 29.9% | 14.0% | 4.4% | 7.9% |
+| 512 | 3.14 | 82.7% | 70.5% | 65.4% | 25.7% |
+| 2,000 | 2.25 | 94.1% | 90.0% | 84.1% | 36.0% |
+| 5,000 | 1.98 | 97.2% | 95.4% | 91.1% | 40.6% |
+| 10,000 | 1.85 | 98.2% | 97.3% | 93.9% | 43.6% |
+| 23,000 | **1.72** | **99.2%** | **98.7%** | **97.3%** | **46.7%** |
+
+Legality is measured on 500 validation games. Validation loss was still falling slowly at the end, and the last training
+batch (1.70) was close to it, so there is no sign of overfitting. The test month (2016-03) has not been touched.
+
+Next: Stage 2, scaling. Train 1M, 3M and 25M models on the same data with the same settings (sizes in `configs/sizes.json`;
+copy `configs/base_10m.json` and change only the model), and plot loss against size. Roughly $3 at the measured speeds.
+Then vary the data size.
 
 The detached path was checked first with `configs/pipeline_check.json` (same model and GPU, 300 steps): 1.05M tokens/s,
 validation loss 3.56, top move legal 77.6%.

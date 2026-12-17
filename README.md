@@ -11,7 +11,8 @@ the game it has picked up.
 - [LOG.md](LOG.md): what was run, what happened, what it cost
 - [outline.txt](outline.txt): the original outline, based on Netflix GenRec, that this plan adapts
 
-**Status:** Stage 0 (smoke test) passed. Stage 1, pre-training the ~10M-parameter model, is running.
+**Status:** Stage 1 (pre-training) is done. An 11.4M-parameter model, trained from random weights for $1.59, picks a legal
+move 99.2% of the time and matches the human's move 46.7% of the time. Next is Stage 2, scaling. See the [log](LOG.md).
 
 ## Running it
 

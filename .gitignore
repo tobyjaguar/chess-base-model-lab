@@ -19,3 +19,6 @@ __pycache__/
 
 # Downloads in progress
 *.part
+
+# Modal bookkeeping
+runs/*/train_call.json
