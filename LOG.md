@@ -11,9 +11,10 @@ Snapshots are kept at steps 1, 2, 4, 8, ... to study what is learned when. Resul
 The detached path was checked first with `configs/pipeline_check.json` (same model and GPU, 300 steps): 1.05M tokens/s,
 validation loss 3.56, top move legal 77.6%.
 
-Problem: downloads from the Modal volume to the laptop hung, with Modal's own command too, while Modal's status page
-showed degraded service. Training reads and writes the volume inside Modal and is not affected. `status` now reads
-metrics inside Modal, and `download` gives up with a message instead of hanging.
+Problem: downloads from the Modal volume to the laptop hung. The likely cause was the laptop's own firewall (Little Snitch)
+holding the connections until they were approved; downloads worked again afterwards. Training reads and writes the volume
+inside Modal and was not affected. `status` now reads metrics inside Modal, and `download` gives up with a message
+instead of hanging.
 
 ## 2026-12-16: Stage 0, smoke test: passed
 
