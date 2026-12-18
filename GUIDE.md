@@ -36,12 +36,12 @@ What we measured, with every run trained for the same 1.5 billion tokens:
 
 | Model | Training tokens | Tokens per parameter | Times each example is seen | Loss on seen data | Loss on new data | Gap |
 |---|---|---|---|---|---|---|
-| 11M | 5M | 0.4 | 295 | 0.03 | 11.66 | 11.6 |
+| 11M | 5M | 0.4 | 297 | 0.03 | 11.66 | 11.6 |
 | 11M | 20M | 1.8 | 74 | 1.26 | 2.92 | 1.7 |
 | 11M | 82M | 7 | 18 | 1.66 | 1.79 | 0.13 |
 | 26M | 327M | 12 | 4.6 | 1.59 | 1.63 | 0.04 |
 | 11M | 327M | 29 | 4.6 | 1.70 | 1.72 | 0.02 |
-| 26M | 859M | 33 | 1.7 | 1.61 | 1.61 | 0.01 |
+| 26M | 859M | 33 | 1.8 | 1.61 | 1.61 | 0.01 |
 
 Reading it:
 

@@ -22,7 +22,7 @@ the loss on a fixed sample of the model's own training games, beside `val_loss` 
 
 | Training games | Passes | Loss on its own games | Loss on new games | Best loss on new games (step) | Top move legal | Matches human move |
 |---|---|---|---|---|---|---|
-| 73,283 (1/64) | 295 | 0.03 | 11.66 | 2.83 (1,000) | 80.4% | 22.9% |
+| 73,283 (1/64) | 297 | 0.03 | 11.66 | 2.83 (1,000) | 80.4% | 22.9% |
 | 293,135 (1/16) | 74 | 1.26 | 2.92 | 2.24 (5,000) | 93.7% | 33.2% |
 | 1,172,543 (1/4) | 18 | 1.66 | 1.79 | 1.79 (23,000) | 98.8% | 44.8% |
 | 4,690,172 (all, Stage 1) | 4.6 | about 1.70 | 1.72 | 1.72 (23,000) | 99.2% | 46.7% |
@@ -32,7 +32,7 @@ the loss on a fixed sample of the model's own training games, beside `val_loss` 
 | Training games | Passes | Loss on its own games | Loss on new games | Top move legal | Legal, plies 80+ | Matches human move |
 |---|---|---|---|---|---|---|
 | 4,690,172 (1 month, Stage 2) | 4.6 | about 1.59 | 1.63 | 99.6% | 99.0% | 48.7% |
-| 12,306,872 (3 months) | 1.7 | 1.61 | 1.61 | 99.7% | 99.3% | 49.0% |
+| 12,306,872 (3 months) | 1.8 | 1.61 | 1.61 | 99.7% | 99.3% | 49.0% |
 
 - **With too little data, more training makes the model worse.** On 1/64 of the games the loss on new games bottomed out at
   step 1,000 and then rose all the way to 11.7, worse than the 7.6 of an untrained model: it became confidently wrong.
