@@ -2,6 +2,19 @@
 
 Newest first. For each run: config, GPU, time, cost, result, and what we learned.
 
+## 2026-12-17: A closer look at the Stage 1 model
+
+`scripts/explore.py runs/base_10m/last.pt`, on the laptop CPU (9 seconds).
+
+- **Openings:** first move e4 60%, d4 24%, Nf3 4%. After 1. e4: e5 39%, c5 19%, e6 12%. It has learned what people play.
+- **Games of random moves:** positions no human game reaches. Its top move is still legal 98.4% of the time (100% in
+  plies 0-19, 96.6% in plies 60-80), so it tracks the board from the moves and is not recalling games.
+- **Playing itself** (200 games, each move drawn from its own probabilities): 1.21% of moves were illegal. Over a game
+  that adds up: 108 games hit an illegal move, 76 stopped mid-game as resigned games do, and 16 reached checkmate.
+  A real player would need a rule check on top.
+
+Not measured yet: how *well* it plays. That needs puzzles or an engine (Stage 4).
+
 ## 2026-12-16: Stage 1, pre-training: done
 
 `configs/base_10m.json`: 11.4M parameters, trained on all of 2016-01 and validated on the first 100,000 games of 2016-02.
