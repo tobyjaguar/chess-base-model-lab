@@ -65,6 +65,47 @@ The Starter plan includes $30/month in credits, and the aim is to stay within it
 Start on a cheap GPU, measure tokens per second, and work out each run's cost
 before launching it. Every job gets a timeout so that a hang cannot run up a bill.
 
+## Stage 3 design (drafted 2026-12-17, not yet approved or built)
+
+**Question:** does pre-training pay off? Take a base model, post-train it on a small set of strong players' games, and
+compare it with the same model trained on that small set alone.
+
+**Facts gathered** (from the prepared months; no new runs):
+
+| Both players rated at least | Games in the 3 training months | Share | Games in the validation sample |
+|---|---|---|---|
+| 1800 | 3,178,885 | 25.8% | 27,625 |
+| 2000 | 1,066,558 | 8.7% | 9,403 |
+| 2200 | 247,084 | 2.0% | 2,134 |
+| 2400 | 34,301 | 0.3% | 352 |
+
+The typical game has a lower-rated player near 1630. Stage 2 showed that a 10M model trained from scratch on 293,000 games
+overfits badly, so the 2200+ set (247,000 games) should make the from-scratch model struggle: a fair test of pre-training.
+
+**Proposed runs** (all short; a rough guess is $5 in total):
+
+| Run | Start from | Train on | Tests |
+|---|---|---|---|
+| A | The 3-month 25M base (`data_3months_25m`) | Nothing more | The base, unchanged |
+| B | Random weights | 2200+ games only | Specialized data alone |
+| C | The base | 2200+ games, all weights, low learning rate | Pre-training plus post-training |
+| D | The base | 2200+ games, LoRA adapters only | A cheaper way to do C |
+
+**Measures**, on 2200+ games from 2016-02: loss, and how often the model's move matches the strong player's. For
+forgetting: the same on ordinary games before and after. Optional: puzzle accuracy.
+
+**Decisions to make first:**
+1. The rating cut-off: 2200 (smaller, sharper test) or 2000 (four times the data).
+2. The base saw these strong games during pre-training, as 2% of its data. Keep that (simple, and what GenRec does), or
+   post-train on a month the base never saw (2015-10, about $0.35 to prepare).
+3. Puzzles or not. The model reads a game's moves, not a board, and a puzzle gives a board. Each puzzle names its source
+   game, so only puzzles whose game is in a month we have prepared can be used, and for a fair test that should be a
+   month no model trained on. The puzzle file is 311 MB; how many qualify is not yet counted.
+4. The validation sample has only 2,134 games at 2200+. Preparing all of 2016-02 (about $0.35) would give about 50 times more.
+
+**To build:** a rating filter in `Games` (it must read `elo.npy`), a config option to start from a saved model, LoRA
+adapters, evaluation split by rating, and tests for each.
+
 ## After this lab
 
 Candidates for the next lab are weather, stock prices, text (TinyStories), and

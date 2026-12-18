@@ -2,6 +2,17 @@
 
 Newest first. For each run: config, GPU, time, cost, result, and what we learned.
 
+## 2026-12-17: Parked. Next session: Stage 3, post-training
+
+Stages 0 to 2 are done. Nothing is running on Modal. The Stage 3 design, the rating counts behind it and four decisions
+to make first are in [PLAN.md](PLAN.md#stage-3-design-drafted-2026-12-17-not-yet-approved-or-built). No Stage 3 code exists yet.
+
+- Best base model: `data_3months_25m` (26.2M parameters, loss 1.61 on new games, 99.7% legal).
+- On the Modal volume `chess-base-lab`: prepared data for 2015-11, 2015-12, 2016-01 and the first 100,000 games of 2016-02,
+  and every run with its snapshots. Modal's pricing page says volumes include up to 1 TiB free.
+- On the laptop (`runs/`, not in git): final models for all runs; snapshots for the four `base_*` runs only.
+- Spent on this lab so far: $12.33.
+
 ## 2026-12-17: Stage 2, scaling by data: done
 
 Same 23,000 steps (1.5B tokens) in every run; only the amount of training data changes. New in the metrics: `seen_loss`,
