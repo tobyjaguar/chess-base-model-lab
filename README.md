@@ -7,6 +7,7 @@ The model is never told the rules. It only sees sequences of moves and learns to
 predict the next one, so the share of its moves that are legal shows how much of
 the game it has picked up.
 
+- [GUIDE.md](GUIDE.md): what it takes to train a domain-specific model, and when it will not work
 - [PLAN.md](PLAN.md): stages, data, splits, evaluation, and budget
 - [LOG.md](LOG.md): what was run, what happened, what it cost
 - [outline.txt](outline.txt): the original outline, based on Netflix GenRec, that this plan adapts
