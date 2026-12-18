@@ -12,7 +12,8 @@ from .evaluate import LegalityTest
 from .model import ChessGPT, ModelConfig
 
 DEFAULTS = {'seed': 0, 'batch': 64, 'length': 512, 'steps': 1000, 'lr': 1e-3, 'warmup': 100, 'weight_decay': 0.1,
-            'eval_every': 100, 'eval_batches': 10, 'legal_games': 200, 'compile': False, 'overfit': False}
+            'eval_every': 100, 'eval_batches': 10, 'legal_games': 200, 'compile': False, 'overfit': False,
+            'train_fraction': 1.0}
 
 
 def learning_rate(step, c):
@@ -48,9 +49,11 @@ def train(config, data_dir, run_dir, stop_at=None, on_save=lambda: None, val_dir
     os.makedirs(run_dir, exist_ok=True)
 
     if val_dir:
-        train_set, val_set = Games(data_dir, 'all'), Games(val_dir, 'all')
+        train_set, val_set = Games(data_dir, 'all', fraction=c['train_fraction']), Games(val_dir, 'all')
     else:
-        train_set, val_set = Games(data_dir, 'train'), Games(data_dir, 'val')
+        train_set, val_set = Games(data_dir, 'train', fraction=c['train_fraction']), Games(data_dir, 'val')
+    # The same measurement on games the model trains on: if this falls while val_loss does not, it is memorizing.
+    seen_batches = [train_set.batch(c['batch'], c['length'], 10 ** 6 + 1, i) for i in range(c['eval_batches'])]
     val_batches = [val_set.batch(c['batch'], c['length'], 10 ** 6, i) for i in range(c['eval_batches'])]
     legality = LegalityTest(val_set, c['legal_games'], c['length'])
 
@@ -75,13 +78,16 @@ def train(config, data_dir, run_dir, stop_at=None, on_save=lambda: None, val_dir
     def evaluate():
         model.eval()
         with torch.no_grad(), autocast(device):
-            losses = [model(*(torch.from_numpy(a).to(device) for a in b)).item() for b in val_batches]
-            out = {'val_loss': round(sum(losses) / len(losses), 4)} | legality(model, device)
+            def mean_loss(batches):
+                losses = [model(*(torch.from_numpy(a).to(device) for a in b)).item() for b in batches]
+                return round(sum(losses) / len(losses), 4)
+            out = {'val_loss': mean_loss(val_batches), 'seen_loss': mean_loss(seen_batches)} | legality(model, device)
         model.train()
         return out
 
     if start == 0:
-        log({'step': 0, 'parameters': model.size(), 'random_match': round(legality.random_match, 4)} | evaluate())
+        log({'step': 0, 'parameters': model.size(), 'train_games': len(train_set.starts),
+             'train_tokens': len(train_set.tokens), 'random_match': round(legality.random_match, 4)} | evaluate())
     end = min(c['steps'], stop_at or c['steps'])
     entry, t0, since = {}, time.time(), start
     for step in range(start, end):

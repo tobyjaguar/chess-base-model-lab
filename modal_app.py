@@ -27,6 +27,11 @@ image = (modal.Image.debian_slim(python_version='3.12')
 PRICE = {'L4': 0.000206, 'A10': 0.000275, 'A100-40GB': 0.000608, 'H100': 0.001192}   # $/s, GPU only, 2026-12-16
 
 
+def _months(month):
+    """A config's "month" is one month or a list of them, in time order."""
+    return [month] if isinstance(month, str) else month
+
+
 def data_dir(month, limit=None):
     return f'{V}/data/{month}' + (f'-first-{limit}' if limit else '')
 
@@ -42,11 +47,11 @@ def prepare_month(month, limit=None):
     return meta
 
 
-@app.function(image=image, volumes={V: vol}, gpu='A10', cpu=2, memory=8192, timeout=30 * 60)
+@app.function(image=image, volumes={V: vol}, gpu='A10', cpu=2, memory=16384, timeout=30 * 60)
 def train_run(name, config, stop_at=None):
     from chesslab.train import train
     config = dict(config)
-    data = data_dir(config.pop('month'))
+    data = [data_dir(m) for m in _months(config.pop('month'))]
     val_month, val_games = config.pop('val_month', None), config.pop('val_games', None)
     val = data_dir(val_month, val_games) if val_month else None
     return train(config, data, f'{V}/runs/{name}', stop_at, on_save=vol.commit, val_dir=val)
@@ -55,7 +60,7 @@ def train_run(name, config, stop_at=None):
 @app.function(image=image, volumes={V: vol}, timeout=6 * 60 * 60)
 def prepare_and_train(name, config, gpu, minutes, stop_at=None):
     """Data preparation, then training, with nothing needed from the machine that started it."""
-    needed = [prepare_month.spawn(config['month'])]
+    needed = [prepare_month.spawn(m) for m in _months(config['month'])]
     if config.get('val_month'):
         needed.append(prepare_month.spawn(config['val_month'], config.get('val_games')))
     for call in needed:
@@ -161,14 +166,18 @@ def status(name: str, lines: int = 5):
 
 
 @app.local_entrypoint()
-def download(name: str):
-    """Fetch the metrics and checkpoints, and check that each checkpoint loads. Nothing is deleted on Modal."""
+def download(name: str, last_only: bool = False):
+    """Fetch the metrics and checkpoints, and check that each checkpoint loads. Nothing is deleted on Modal.
+
+    With --last-only the step_*.pt snapshots stay on Modal, which saves most of the disk space."""
     import torch
     assert _state(name)[0] != 'running', f'{name} is still running'
     signal.signal(signal.SIGALRM, _too_slow)
     for entry in vol.listdir(f'runs/{name}'):
         signal.alarm(180)
         local = f'runs/{name}/{os.path.basename(entry.path)}'
+        if last_only and os.path.basename(local).startswith('step_'):
+            continue
         with open(local + '.part', 'wb') as f:
             vol.read_file_into_fileobj(entry.path, f)
         if local.endswith('.pt'):

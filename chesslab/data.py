@@ -127,11 +127,17 @@ def prepare(month, out, workers=8, limit=None):
 
 
 class Games:
-    """A prepared month: all of it, or split by time with the last `val_fraction` of games for validation."""
+    """Prepared months, in time order: all of them, or split with the last `val_fraction` of games for validation.
 
-    def __init__(self, path, split, val_fraction=0.02):
-        tokens = np.fromfile(f'{path}/tokens.bin', dtype=np.uint16)
-        starts = np.load(f'{path}/starts.npy')
+    `fraction` keeps only the earliest part of the result, to study training on less data.
+    """
+
+    def __init__(self, paths, split, val_fraction=0.02, fraction=1.0):
+        paths = [paths] if isinstance(paths, str) else paths
+        parts = [np.fromfile(f'{p}/tokens.bin', dtype=np.uint16) for p in paths]
+        offsets = np.cumsum([0] + [len(t) for t in parts[:-1]])
+        starts = np.concatenate([np.load(f'{p}/starts.npy') + o for p, o in zip(paths, offsets)])
+        tokens = parts[0] if len(parts) == 1 else np.concatenate(parts)
         cut = int(len(starts) * (1 - val_fraction))
         if split == 'all':
             self.tokens, self.starts = tokens, starts
@@ -139,6 +145,9 @@ class Games:
             self.tokens, self.starts = tokens[:starts[cut]], starts[:cut]
         else:
             self.tokens, self.starts = tokens[starts[cut]:], starts[cut:] - starts[cut]
+        if fraction < 1:
+            keep = int(len(self.starts) * fraction)
+            self.tokens, self.starts = self.tokens[:self.starts[keep]], self.starts[:keep]
 
     def game(self, i):
         end = self.starts[i + 1] if i + 1 < len(self.starts) else len(self.tokens)

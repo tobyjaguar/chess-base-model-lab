@@ -2,6 +2,41 @@
 
 Newest first. For each run: config, GPU, time, cost, result, and what we learned.
 
+## 2026-12-17: Stage 2, scaling by data: done
+
+Same 23,000 steps (1.5B tokens) in every run; only the amount of training data changes. New in the metrics: `seen_loss`,
+the loss on a fixed sample of the model's own training games, beside `val_loss` on new games (2016-02).
+
+**Less data, 10M model** (`configs/data_1of64_10m.json`, `data_1of16_10m.json`, `data_1of4_10m.json`; the earliest games of 2016-01):
+
+| Training games | Passes | Loss on its own games | Loss on new games | Best loss on new games (step) | Top move legal | Matches human move |
+|---|---|---|---|---|---|---|
+| 73,283 (1/64) | 295 | 0.03 | 11.66 | 2.83 (1,000) | 80.4% | 22.9% |
+| 293,135 (1/16) | 74 | 1.26 | 2.92 | 2.24 (5,000) | 93.7% | 33.2% |
+| 1,172,543 (1/4) | 18 | 1.66 | 1.79 | 1.79 (23,000) | 98.8% | 44.8% |
+| 4,690,172 (all, Stage 1) | 4.6 | about 1.70 | 1.72 | 1.72 (23,000) | 99.2% | 46.7% |
+
+**More data, 25M model** (`configs/data_3months_25m.json`: 2015-11, 2015-12 and 2016-01):
+
+| Training games | Passes | Loss on its own games | Loss on new games | Top move legal | Legal, plies 80+ | Matches human move |
+|---|---|---|---|---|---|---|
+| 4,690,172 (1 month, Stage 2) | 4.6 | about 1.59 | 1.63 | 99.6% | 99.0% | 48.7% |
+| 12,306,872 (3 months) | 1.7 | 1.61 | 1.61 | 99.7% | 99.3% | 49.0% |
+
+- **With too little data, more training makes the model worse.** On 1/64 of the games the loss on new games bottomed out at
+  step 1,000 and then rose all the way to 11.7, worse than the 7.6 of an untrained model: it became confidently wrong.
+  Its loss on its own games fell to 0.03 in the same period, which is recall, not chess.
+- **The best moment to stop moves later with more data:** step 1,000 (1/64), step 5,000 (1/16), not yet reached (1/4 and up).
+- **Memorizing costs real ability.** The 1/64 model ended with 80% legal moves; at its best checkpoint it had 88%.
+- **More data removes the gap.** The 25M model's gap between seen and new games went from 0.04 to 0.01, and the loss on new
+  games improved from 1.63 to 1.61 with no extra training steps. Extra data is what the larger model needed.
+- For the one-month rows, "loss on its own games" is the average of the last training batches; `seen_loss` did not exist yet.
+
+Cost: $6.63 for the four runs ($1.22-1.34 each for the 10M runs, $2.79 for the 25M run with two more months prepared).
+
+Next: Stage 3, post-training. Fine-tune a base model on strong players' games or puzzles, and compare with a model trained
+only on that data.
+
 ## 2026-12-17: Stage 2, scaling by model size: done
 
 `configs/base_1m.json`, `base_3m.json`, `base_25m.json`: identical to `base_10m.json` except the model. Same data

@@ -1,0 +1,31 @@
+[
+ {
+  "call": "fc-01MA3MBH5EXX5ARM4N9BWQ05HZ",
+  "app": "ap-HwrYglQYd4PZchAVvVSEWi",
+  "gpu": "H100",
+  "minutes": 60,
+  "config": {
+   "month": [
+    "2015-11",
+    "2015-12",
+    "2016-01"
+   ],
+   "val_month": "2016-02",
+   "val_games": 100000,
+   "model": {
+    "layers": 8,
+    "heads": 8,
+    "width": 512
+   },
+   "batch": 128,
+   "length": 512,
+   "steps": 23000,
+   "warmup": 500,
+   "lr": 0.001,
+   "eval_every": 500,
+   "legal_games": 500,
+   "compile": true
+  },
+  "started": "2026-12-18T03:50:26Z"
+ }
+]

@@ -74,6 +74,18 @@ def test_splits_do_not_overlap(month):
     assert b.tokens[0] == BOS and a.tokens[-1] == EOS
 
 
+def test_fraction_keeps_the_earliest_games(month):
+    whole, part = Games(month, 'all'), Games(month, 'all', fraction=0.25)
+    assert len(part.starts) == 50 and part.tokens[-1] == EOS
+    assert (part.tokens == whole.tokens[:len(part.tokens)]).all()
+
+
+def test_months_join_end_to_end(month):
+    one, two = Games(month, 'all'), Games([month, month], 'all')
+    assert len(two.starts) == 400 and len(two.tokens) == 2 * len(one.tokens)
+    assert (two.game(200) == one.game(0)).all() and (two.game(399) == one.game(199)).all()
+
+
 def test_model_cannot_see_the_future():
     model = ChessGPT(ModelConfig(layers=2, heads=2, width=32)).eval()
     x = torch.randint(0, 1968, (1, 20))
