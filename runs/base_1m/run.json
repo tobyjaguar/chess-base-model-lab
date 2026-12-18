@@ -1,0 +1,27 @@
+[
+ {
+  "call": "fc-01MA3FR4MV979C23XV58GVB6NY",
+  "app": "ap-AoZitvKoaSDWobCojyN1ft",
+  "gpu": "A100-40GB",
+  "minutes": 40,
+  "config": {
+   "month": "2016-01",
+   "val_month": "2016-02",
+   "val_games": 100000,
+   "model": {
+    "layers": 4,
+    "heads": 4,
+    "width": 128
+   },
+   "batch": 128,
+   "length": 512,
+   "steps": 23000,
+   "warmup": 500,
+   "lr": 0.001,
+   "eval_every": 500,
+   "legal_games": 500,
+   "compile": true
+  },
+  "started": "2026-12-18T02:29:56Z"
+ }
+]

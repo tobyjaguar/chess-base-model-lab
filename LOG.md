@@ -2,6 +2,34 @@
 
 Newest first. For each run: config, GPU, time, cost, result, and what we learned.
 
+## 2026-12-17: Stage 2, scaling by model size: done
+
+`configs/base_1m.json`, `base_3m.json`, `base_25m.json`: identical to `base_10m.json` except the model. Same data
+(2016-01, 327.5M tokens), same 23,000 steps (1.5B tokens), same learning rate. Detached on Modal; 1M and 3M on an
+A100 40 GB, 25M on an H100.
+
+| Parameters | Validation loss | Top move legal | Legal, plies 80+ | Matches human move | Legal in random-move games | Illegal moves in self-play | Cost |
+|---|---|---|---|---|---|---|---|
+| 1.0M | 2.49 | 90.7% | 76.9% | 32.0% | 86.2% | 3.77% | $0.60 |
+| 3.5M | 1.98 | 96.8% | 90.4% | 40.7% | 95.0% | 2.12% | $0.71 |
+| 11.4M | 1.72 | 99.2% | 97.3% | 46.7% | 98.4% | 1.21% | $1.59 |
+| 26.2M | 1.63 | 99.6% | 99.0% | 48.7% | 99.1% | 0.67% | $2.24 |
+
+Validation numbers are from 2016-02; the last three columns of results come from `scripts/explore.py`.
+
+- **Bigger is better, with shrinking returns.** Each step is roughly 3x the parameters; the loss fell by 0.50, then 0.27,
+  then 0.09.
+- **Size buys speed of learning too.** Steps to reach 95% legal: never (1M), 9,000 (3M), 3,000 (10M), 1,500 (25M).
+- **What size cannot change:** all four choose first moves in the same proportions (e4 60%, d4 22-24%). Common patterns
+  are learned by any size; the extra capacity goes to tracking the board late in the game.
+- **The 25M model is starting to run out of data.** Its training loss (1.59) is below its validation loss (1.63), a gap the
+  smaller models do not show (averaged over the last 5 readings). It has seen each game about 4.6 times.
+- Costs were above the $2.50-3 estimate ($3.55 for the three): evaluation and start-up time were not in it, and they
+  dominate the small models. The 10M figure includes its one-time data preparation.
+
+Next: Stage 2, part two: vary the data. Either the 10M model on fractions of the data (to see overfitting), or more months
+for the 25M model (to see whether more data closes its gap).
+
 ## 2026-12-17: A closer look at the Stage 1 model
 
 `scripts/explore.py runs/base_10m/last.pt`, on the laptop CPU (9 seconds).

@@ -11,8 +11,8 @@ the game it has picked up.
 - [LOG.md](LOG.md): what was run, what happened, what it cost
 - [outline.txt](outline.txt): the original outline, based on Netflix GenRec, that this plan adapts
 
-**Status:** Stage 1 (pre-training) is done. An 11.4M-parameter model, trained from random weights for $1.59, picks a legal
-move 99.2% of the time and matches the human's move 46.7% of the time. Next is Stage 2, scaling. See the [log](LOG.md).
+**Status:** Stages 1 and 2 (model size) are done. Models from 1M to 26M parameters, each trained from random weights for
+$0.60 to $2.24, pick a legal move 90.7% to 99.6% of the time. Next is varying the amount of data. See the [log](LOG.md).
 
 ## Running it
 
